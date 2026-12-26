@@ -1,0 +1,6 @@
+note/
+compilazione.log
+*.dll
+*.zip
+test-update-notice.txt
+no-update-check.txt
