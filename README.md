@@ -69,7 +69,9 @@ Copy this repository into `BepInEx\plugins\Social90FM` and run `COMPILA.bat`. It
 
 ## Licence
 
-[MIT](LICENSE) © 2026 Superlongevity.
+Code: [MIT](LICENSE) © 2026 Superlongevity.
+
+The Social90FM name and logos are not covered by the MIT License. If you publish a modified version, use a different name and logo. See [NOTICE](NOTICE.md).
 
 Fonts: [Barlow and Barlow Condensed](fonts/Barlow/OFL.txt) (SIL Open Font License 1.1). The rating digits are drawn with [Permanent Marker](licenses/PermanentMarker-Apache-2.0.txt) (Apache License 2.0).
 
