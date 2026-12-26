@@ -1,6 +1,16 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+  <img src="docs/logo-light.svg" alt="Social90FM logo" width="150">
+</picture>
+
 # Social90FM
 
-Shareable match cards for Football Manager 27. When a match ends, a card with the result appears in the game, ready to send to your phone.
+Shareable match cards for Football Manager 27.<br>
+When a match ends, a card with the result appears in the game, ready to send to your phone.
+
+</div>
 
 ![Result card and player of the match card](docs/cards.png)
 
