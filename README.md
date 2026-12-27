@@ -10,6 +10,10 @@
 Shareable match cards for Football Manager 27.<br>
 When a match ends, a card with the result appears in the game, ready to send to your phone.
 
+<a href="README.it.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/lang-it-off-dark.svg"><img src="docs/lang-it-off-light.svg" alt="Italiano" height="40"></picture></a>
+&nbsp;
+<a href="README.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/lang-en-on-dark.svg"><img src="docs/lang-en-on-light.svg" alt="English" height="40"></picture></a>
+
 </div>
 
 ![Result card and player of the match card](docs/cards.png)
