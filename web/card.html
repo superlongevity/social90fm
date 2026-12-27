@@ -10,7 +10,7 @@
   @font-face { font-family: Punteggio; src: url(punteggio.ttf); }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-  body { position: fixed; inset: 0; height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; justify-items: center; gap: 14px; padding: calc(10px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom)); background: #1d1f27; color: #fff; font: 17px/1.4 Medio, sans-serif; text-align: center; }
+  body { position: fixed; inset: 0; height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; justify-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom)); background: #1d1f27; color: #fff; font: 17px/1.4 Medio, sans-serif; text-align: center; }
   /* Le card si scelgono scorrendo in orizzontale. */
   main { width: 100%; height: 100%; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
   main::-webkit-scrollbar { display: none; }
@@ -19,12 +19,16 @@
   nav { display: flex; gap: 8px; height: 8px; }
   nav i { width: 8px; height: 8px; border-radius: 4px; background: #fff; opacity: .3; transition: opacity .2s, width .2s; }
   nav i.qui { width: 20px; opacity: 1; }
+  #formato { display: flex; padding: 3px; border-radius: 20px; background: rgba(255,255,255,.1); }
+  #formato button { min-width: 84px; height: 34px; border: 0; border-radius: 17px; background: none; color: #fff; font: 15px Piccolo, sans-serif; }
+  #formato button[aria-pressed=true] { background: #fff; color: #1d1f27; }
   header a { display: block; padding: 14px 20px; }
   header img { display: block; width: 192px; height: 13px; filter: brightness(0) invert(1); opacity: .75; }
 </style>
 </head>
 <body>
 <header><a id="repo"><img src="logo.png" alt="Social90FM"></a></header>
+<div id="formato"><button aria-pressed="true">Post</button><button aria-pressed="false">Story</button></div>
 <main id="card"></main>
 <nav id="punti"></nav>
 <p id="hint" style="padding: 0 20px">Preparing the card…</p>
@@ -34,7 +38,7 @@ const d = /*DATI*/null;
 const REPO = 'https://github.com/superlongevity/social90fm';
 if (REPO) Object.assign(document.getElementById('repo'), { href: REPO, target: '_blank', rel: 'noopener noreferrer' });
 
-const S = 3, W = 360, FASCIA = 132, TESTA = 64, RIGA = 21, PIEDE = 44;
+const S = 3, W = 360, FASCIA = 132, TESTA = 64, RIGA = 21, PIEDE = 44, STORIA = 640;
 const BIANCO = '#fff', TENUE = '#d4d4da', ORO = '#d9b878', AVORIO = '#f3ece0';
 let c = document.createElement('canvas').getContext('2d');
 
@@ -93,15 +97,15 @@ function evento(e, y, img) {
     testo(e.assist, x - 22, cy, 11, 'Medio', TENUE, 'right');
   }
 }
-// Colore della competizione con sopra trama e luci.
-function fascia(trama, alta) {
+// Colore della competizione con sopra trama e luci. La trama della card risultato e' piu' alta: l'eccesso viene
+// tagliato. Quella del giocatore nella storia si ingrandisce fino a coprire tutto.
+function sfondo(giocatore, img, alta) {
   c.fillStyle = d.colore;
   c.fillRect(0, 0, W, alta);
-  if (trama) c.drawImage(trama, 0, 0, W, alta);
+  const trama = giocatore ? img.incisione : img.band, k = giocatore ? alta / 450 : 1;
+  if (trama) c.drawImage(trama, W * (1 - k) / 2, 0, W * k, giocatore ? alta : 800);
 }
 function schedaRisultato(img, casa, ospiti, comp) {
-  // Il colore della competizione copre tutta la card. La trama e' piu' alta: l'eccesso viene tagliato.
-  fascia(img.band, 800);
   // Logo e nome della competizione, centrati insieme.
   const spazio = comp ? 48 : 0, righe = acapo(d.competizione, 17, 'Piccolo', W - 40 - spazio);
   const nome = Math.max(0, ...righe.map(r => c.measureText(r).width));
@@ -128,15 +132,12 @@ function schedaRisultato(img, casa, ospiti, comp) {
 const PASSI = { 0: .687, 1: .322, 2: .65, 3: .562, 4: .582, 5: .58, 6: .501, 7: .576, 8: .537, 9: .529, '.': .229 };
 const cifre = [...d.voto.replace(',', '.')].filter(k => k in PASSI);
 function schedaGiocatore(img, volto, club, comp) {
-  // Il colore della competizione, scurito e inciso.
-  fascia(img.incisione, 450);
   if (img.lamina) c.drawImage(img.lamina, 84, 86, 192, 206);
   // Il taglio del collo coincide con il bordo basso del riquadro; la testa esce sopra.
-  if (volto) figura(volto, 60, 52, 240, 240);
-  else figura(club, 105, 114, 150, 150);
+  figura(volto, 60, 52, 240, 240);
   // Competizione e squadra, larghi quanto il logo del plugin e centrati tra il bordo della card e il riquadro.
   figura(comp, 15.5, 86, 53, 53);
-  if (volto) figura(club, 15.5, comp ? 153 : 86, 53, 53);
+  figura(club, 15.5, comp ? 153 : 86, 53, 53);
   // Voto a pennarello, inclinato di 9 gradi e un po' tagliato dal bordo. Stessi conti nel plugin.
   const giro = -9 * Math.PI / 180;
   let v = -cifre.reduce((s, k) => s + (PASSI[k] - .03) * 128, 0);
@@ -159,6 +160,11 @@ function schedaGiocatore(img, volto, club, comp) {
   const nome = primo ? c.measureText(primo).width + 5 : 0, x = (W - nome - cognome) / 2;
   if (primo) testo(primo, x, base - piccolo * .4, piccolo, 'Medio', AVORIO);
   testo(resto, x + nome, base - grande * .4, grande, 'Piccolo', AVORIO);
+  // Il ruolo sotto il nome, sopra il voto.
+  if (d.ruolo) {
+    const corpo = d.ruolo.length > 34 ? 12 * 34 / d.ruolo.length : 12;
+    testo(d.ruolo, W / 2, 342 + 12 * .3, corpo, 'Medio', ORO, 'center');
+  }
 }
 async function disegna() {
   await Promise.all(['14px Medio', '14px Piccolo', '14px Punteggio'].map(f => document.fonts.load(f)));
@@ -170,14 +176,21 @@ async function disegna() {
 
   const viste = d.migliore && d.voto ? ['risultato', 'giocatore'] : ['risultato'];
   const card = document.getElementById('card'), punti = document.getElementById('punti');
-  for (const v of viste) {
+  const immagini = viste.map(v => {
     const i = new Image(), posto = document.createElement('div');
     i.alt = v === 'giocatore' ? 'Player of the match card' : 'Match result card';
-    i.src = immagine(v, img, { casa, ospiti, comp, volto, club });
     posto.append(i);
     card.append(posto);
     if (viste.length > 1) punti.append(document.createElement('i'));
-  }
+    return i;
+  });
+  const tasti = [...document.querySelectorAll('#formato button')];
+  const scegli = storia => {
+    tasti.forEach((t, i) => t.setAttribute('aria-pressed', String(storia === (i === 1))));
+    immagini.forEach((i, n) => { i.src = immagine(viste[n], img, { casa, ospiti, comp, volto, club }, storia); });
+  };
+  tasti.forEach((t, i) => t.addEventListener('click', () => scegli(i === 1)));
+  scegli(false);
   const segna = () => {
     const qui = Math.round(card.scrollLeft / card.clientWidth);
     [...punti.children].forEach((p, i) => p.classList.toggle('qui', i === qui));
@@ -188,16 +201,20 @@ async function disegna() {
   segna();
   document.getElementById('hint').textContent = viste.length > 1 ? 'Swipe to choose, then press and hold to share.' : 'Press and hold the card to share it.';
 }
-function immagine(vista, img, x) {
+function immagine(vista, img, x, storia) {
   const giocatore = vista === 'giocatore', tela = document.createElement('canvas');
-  const alta = giocatore ? 450 : Math.max(450, TESTA + FASCIA + 18 + d.eventi.length * RIGA + PIEDE);
-  tela.width = W * S; tela.height = alta * S;
+  const alta = giocatore ? 450 : Math.max(450, TESTA + FASCIA + 18 + d.eventi.length * RIGA + PIEDE), tutta = storia ? STORIA : alta;
+  tela.width = W * S; tela.height = tutta * S;
   c = tela.getContext('2d');
   c.scale(S, S);
   c.imageSmoothingQuality = 'high';
-  c.fillStyle = '#0e0e10';
-  c.fillRect(0, 0, W, alta);
-
+  sfondo(giocatore, img, tutta);
+  if (storia) {
+    // Nelle storie i bordi in alto e in basso li coprono i comandi del social: la card sta nella parte libera.
+    const k = Math.min(1, 470 / alta);
+    c.translate(W * (1 - k) / 2, 83 + (450 - alta * k) / 2);
+    c.scale(k, k);
+  }
   if (giocatore) schedaGiocatore(img, x.volto, x.club, x.comp);
   else schedaRisultato(img, x.casa, x.ospiti, x.comp);
 

@@ -17,5 +17,12 @@ namespace SI.Bindable
         public void Remove(ref Key k) { throw null; }
         public SI.Core.TypedValue Get(ref Key k) { throw null; }
     }
+    public class DynamicReference : SI.Core.Record { public DynamicReference() : base(System.IntPtr.Zero) { } }
+    public class EmbeddedDataClickedEvent : SI.Core.EventBase
+    {
+        public EmbeddedDataClickedEvent() : base(System.IntPtr.Zero) { }
+        public SI.Core.Record Record { set { } }
+        public static SI.Core.Record PackValueInRecordForEvent(SI.Core.TypedValue v) { throw null; }
+    }
     public class BindingSubsystem : Bindings { public BindingSubsystem(System.IntPtr p) : base(p) { } }
 }

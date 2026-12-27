@@ -1,12 +1,14 @@
-Social90FM 0.11.0
+Social90FM 0.12.0
 
 1. Chiudi FM27 e fai doppio clic su COMPILA.bat (una volta per ogni versione).
 2. Apri FM27 e gioca una partita.
-3. Al termine la card compare in basso a destra e si chiude da sola dopo 15 secondi.
+3. Al termine la card compare in basso a destra e si chiude da sola dopo 8 secondi.
    Funziona anche con il risultato istantaneo.
    La capsula nello stesso angolo la riapre.
-4. La stella apre il migliore in campo.
+4. La stella in alto a sinistra apre il migliore in campo.
+   Clicca il nome di un giocatore o di una squadra per aprire la sua pagina: si sottolinea al passaggio del mouse.
 5. L'icona QR passa la card al telefono, che deve essere sullo stesso Wi-Fi.
+   Sul telefono scegli il formato: Post (4:5) o Story (9:16).
    La prima volta Windows puo' chiedere il permesso per FM27: consenti le reti private.
 
 Quando carichi un'altra carriera, o torni al menu principale, la card sparisce e si ricomincia da zero.

@@ -17,13 +17,14 @@ When a match ends, a card with the result appears in the game, ready to send to 
 ## What it does
 
 - **Result card**: teams, score, scorers, assists, cards and competition. It uses the competition's own colour.
-- **Player of the match card**: photo, name and rating.
-- **Share by QR code**: scan it, pick a card, then press and hold to share it.
+- **Player of the match card**: photo, name, position and rating. Players created by the game show the face the game gives them.
+- **Clickable names**: in the game, click a player or a team on the card to open their page.
+- **Share by QR code**: scan it, choose **Post** (4:5) or **Story** (9:16), swipe to pick a card, then press and hold to share it.
 - **Works with instant results**, before or during the match.
 - **Update notice**: a small notice in the main menu tells you when a new version is out.
 - **Follows your save**: load another career and it starts from scratch. Only the last match is kept.
 
-The card closes by itself after 15 seconds, or when you click outside it. The small **90** button in the bottom right corner opens it again.
+The card closes by itself after 8 seconds, or when you click outside it. The small **90** button in the bottom right corner opens it again.
 
 ![The page on your phone](docs/phone.png)
 
@@ -31,7 +32,7 @@ The card closes by itself after 15 seconds, or when you click outside it. The sm
 
 - Football Manager 27 on Windows (tested with the Steam version)
 - [BepInEx 6](https://builds.bepinex.dev/projects/bepinex_be) for Unity IL2CPP, win-x64 (tested with 6.0.0-be.760)
-- Optional: logo and face packs in your Football Manager `graphics` folder. Without them, cards show names only.
+- Optional: logo and face packs in your Football Manager `graphics` folder. Without them, cards have no team or competition logos. Players without a photo show the game's own portrait or silhouette.
 
 ## Install
 
@@ -61,7 +62,9 @@ To turn it off, create an empty file called `no-update-check.txt` in the `Social
 
 - Yellow cards are missing after an instant result, because the game does not list them.
 - Penalty shootouts and aggregate scores are supported but not yet tested in a real cup tie.
-- Logos and photos come from the graphics packs on your PC. None are included here.
+- Logos and photos come from the graphics packs on your PC, and generated faces and silhouettes from your own copy of the game. None are included here.
+- A generated face can take a few seconds. If you scan the QR code before it is ready, the phone gets the silhouette.
+- The silhouette is the same for men and women.
 
 ## Build it yourself
 

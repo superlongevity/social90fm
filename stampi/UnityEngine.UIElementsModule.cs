@@ -8,8 +8,9 @@ namespace UnityEngine.UIElements
     public enum WhiteSpace { Normal = 0, NoWrap = 1 }
     public enum DisplayStyle { Flex = 0, None = 1 }
     public enum Overflow { Visible = 0, Hidden = 1 }
+    public enum StyleKeyword { Undefined = 0, Null = 1, Auto = 2, None = 3, Initial = 4 }
     public enum PickingMode { Position = 0, Ignore = 1 }
-    public struct StyleLength { int v; public StyleLength(float f) { v = 0; } }
+    public struct StyleLength { int v; public StyleLength(float f) { v = 0; } public StyleLength(StyleKeyword k) { throw null; } }
     public struct StyleFloat { int v; public StyleFloat(float f) { v = 0; } }
     public struct StyleColor { int v; public StyleColor(UnityEngine.Color c) { v = 0; } }
     public class StyleEnum<T> : Il2CppSystem.Object { public StyleEnum(T v) : base(System.IntPtr.Zero) { } }
@@ -68,6 +69,7 @@ namespace UnityEngine.UIElements
         public StyleFloat borderRightWidth { set { } }
         public StyleFloat borderTopWidth { set { } }
         public StyleFloat borderBottomWidth { set { } }
+        public StyleColor borderBottomColor { set { } }
         public StyleEnum<DisplayStyle> display { set { } }
     }
     public class VisualElement : Il2CppSystem.Object

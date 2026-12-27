@@ -26,13 +26,15 @@ if not exist "%T%\UnityEngine.TextRenderingModule.dll" goto errore
 if not exist "%T%\UnityEngine.TextCoreTextEngineModule.dll" goto errore
 "%CSC%" %OPZ% "/lib:%T%" "/out:%T%\UnityEngine.UIElementsModule.dll" /r:Il2CppInterop.Runtime.dll /r:Il2Cppmscorlib.dll /r:UnityEngine.CoreModule.dll /r:UnityEngine.TextRenderingModule.dll /r:UnityEngine.TextCoreTextEngineModule.dll stampi\UnityEngine.UIElementsModule.cs >> compilazione.log 2>&1
 if not exist "%T%\UnityEngine.UIElementsModule.dll" goto errore
+"%CSC%" %OPZ% "/lib:%T%" "/out:%T%\UnityEngine.AssetBundleModule.dll" /r:Il2CppInterop.Runtime.dll /r:Il2Cppmscorlib.dll /r:UnityEngine.CoreModule.dll stampi\UnityEngine.AssetBundleModule.cs >> compilazione.log 2>&1
+if not exist "%T%\UnityEngine.AssetBundleModule.dll" goto errore
 "%CSC%" %OPZ% "/lib:%T%" "/out:%T%\UnityEngine.ImageConversionModule.dll" /r:Il2CppInterop.Runtime.dll /r:Il2Cppmscorlib.dll /r:UnityEngine.CoreModule.dll stampi\UnityEngine.ImageConversionModule.cs >> compilazione.log 2>&1
 if not exist "%T%\UnityEngine.ImageConversionModule.dll" goto errore
 "%CSC%" %OPZ% "/lib:%T%" "/out:%T%\SI.Core.dll" /r:Il2CppInterop.Runtime.dll /r:Il2Cppmscorlib.dll stampi\SI.Core.cs >> compilazione.log 2>&1
 if not exist "%T%\SI.Core.dll" goto errore
 "%CSC%" %OPZ% "/lib:%T%" "/out:%T%\SI.Bindable.dll" /r:Il2CppInterop.Runtime.dll /r:Il2Cppmscorlib.dll /r:SI.Core.dll stampi\SI.Bindable.cs >> compilazione.log 2>&1
 if not exist "%T%\SI.Bindable.dll" goto errore
-"%CSC%" %OPZ% "/lib:%T%" "/out:%T%\FM.UI.dll" /r:Il2CppInterop.Runtime.dll /r:Il2Cppmscorlib.dll /r:UnityEngine.CoreModule.dll stampi\FM.UI.cs >> compilazione.log 2>&1
+"%CSC%" %OPZ% "/lib:%T%" "/out:%T%\FM.UI.dll" /r:Il2CppInterop.Runtime.dll /r:Il2Cppmscorlib.dll /r:UnityEngine.CoreModule.dll /r:SI.Core.dll /r:SI.Bindable.dll stampi\FM.UI.cs >> compilazione.log 2>&1
 if not exist "%T%\FM.UI.dll" goto errore
 "%CSC%" %OPZ% "/lib:%T%" "/out:%T%\SI.Marshalling.dll" stampi\SI.Marshalling.cs >> compilazione.log 2>&1
 if not exist "%T%\SI.Marshalling.dll" goto errore
@@ -42,7 +44,7 @@ if not exist "%T%\SI.MatchTypes.dll" goto errore
 if not exist "%T%\SI.Match.dll" goto errore
 "%CSC%" %OPZ% "/lib:%T%" "/out:%T%\FM.Match.dll" /r:Il2CppInterop.Runtime.dll /r:Il2Cppmscorlib.dll /r:UnityEngine.CoreModule.dll /r:SI.Match.dll /r:SI.MatchTypes.dll /r:SI.Marshalling.dll stampi\FM.Match.cs >> compilazione.log 2>&1
 if not exist "%T%\FM.Match.dll" goto errore
-"%CSC%" %OPZ% "/lib:%T%" /out:Social90FM.dll /r:System.dll /r:System.Core.dll /r:SI.Bindable.dll /r:SI.Core.dll /r:FM.UI.dll /r:UnityEngine.ImageConversionModule.dll /r:BepInEx.Core.dll /r:Il2CppInterop.Runtime.dll /r:Il2Cppmscorlib.dll /r:BepInEx.Unity.IL2CPP.dll /r:UnityEngine.CoreModule.dll /r:UnityEngine.UIElementsModule.dll /r:UnityEngine.TextRenderingModule.dll /r:UnityEngine.TextCoreTextEngineModule.dll /r:SI.Marshalling.dll /r:SI.MatchTypes.dll /r:SI.Match.dll /r:FM.Match.dll Social90FM.cs >> compilazione.log 2>&1
+"%CSC%" %OPZ% "/lib:%T%" /out:Social90FM.dll /r:System.dll /r:System.Core.dll /r:SI.Bindable.dll /r:SI.Core.dll /r:FM.UI.dll /r:UnityEngine.ImageConversionModule.dll /r:UnityEngine.AssetBundleModule.dll /r:BepInEx.Core.dll /r:Il2CppInterop.Runtime.dll /r:Il2Cppmscorlib.dll /r:BepInEx.Unity.IL2CPP.dll /r:UnityEngine.CoreModule.dll /r:UnityEngine.UIElementsModule.dll /r:UnityEngine.TextRenderingModule.dll /r:UnityEngine.TextCoreTextEngineModule.dll /r:SI.Marshalling.dll /r:SI.MatchTypes.dll /r:SI.Match.dll /r:FM.Match.dll Social90FM.cs >> compilazione.log 2>&1
 if not exist Social90FM.dll goto errore
 rmdir /s /q "%T%"
 echo.

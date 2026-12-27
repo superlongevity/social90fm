@@ -31,7 +31,7 @@ namespace Social90FM
     [BepInPlugin("superlongevity.social90fm", "Social90FM", Plugin.Versione)]
     public class Plugin : BasePlugin
     {
-        internal const string Versione = "0.11.0";
+        internal const string Versione = "0.12.0";
         internal static ManualLogSource Registro;
         internal static string Cartella { get { return Path.Combine(Paths.PluginPath, "Social90FM"); } }
 
@@ -69,12 +69,15 @@ namespace Social90FM
         public string Nome = "", Minuto = "", Assist = "";
         public bool Casa, Autogol, Rigore;
         public int Istante;
+        // Riferimenti del gioco, per aprire le pagine: assenti finche' la partita non e' archiviata.
+        public TypedValue Chi, ChiAssist;
     }
 
     internal class Cartellino
     {
         public string Nome = "", Minuto = "";
         public bool Casa, Rosso;
+        public TypedValue Chi;
     }
 
     internal class Segnale
@@ -87,10 +90,11 @@ namespace Social90FM
     internal class Partita
     {
         public int GolCasa, GolOspiti, Minuto, UltimoIstante = -1;
-        public string Competizione = "", Colore = "", Migliore = "", Voto = "", SquadraMigliore = "", Casa = "", Ospiti = "", SiglaCasa = "", SiglaOspiti = "";
+        public string Competizione = "", Colore = "", Migliore = "", Voto = "", Ruolo = "", SquadraMigliore = "", Casa = "", Ospiti = "", SiglaCasa = "", SiglaOspiti = "";
         public UnityEngine.Color ColoreCasa = new UnityEngine.Color(0.8f, 0.8f, 0.8f, 1f);
         public UnityEngine.Color ColoreOspiti = new UnityEngine.Color(0.8f, 0.8f, 0.8f, 1f);
-        public long IdCasa, IdOspiti, IdComp, IdMigliore;
+        public long IdCasa, IdOspiti, IdComp, IdMigliore, ClubMigliore;
+        public TypedValue ChiCasa, ChiOspiti, ChiMigliore;
         // -1: la partita non e' andata ai rigori, o non ha un doppio confronto.
         public int RigoriCasa = -1, RigoriOspiti = -1, SommaCasa = -1, SommaOspiti = -1;
         public bool Iniziata, Conclusa, MarcatoriSicuri, NomiPieni;
@@ -122,9 +126,10 @@ namespace Social90FM
             if (q.IdComp != 0) IdComp = q.IdComp;
             if (q.Competizione.Length > 0) Competizione = q.Competizione;
             if (q.Colore.Length > 0) Colore = q.Colore;
-            Migliore = q.Migliore; Voto = q.Voto; IdMigliore = q.IdMigliore; SquadraMigliore = q.SquadraMigliore;
+            Migliore = q.Migliore; Voto = q.Voto; Ruolo = q.Ruolo; IdMigliore = q.IdMigliore; SquadraMigliore = q.SquadraMigliore; ClubMigliore = q.ClubMigliore;
             RigoriCasa = q.RigoriCasa; RigoriOspiti = q.RigoriOspiti;
             SommaCasa = q.SommaCasa; SommaOspiti = q.SommaOspiti;
+            ChiCasa = q.ChiCasa; ChiOspiti = q.ChiOspiti; ChiMigliore = q.ChiMigliore;
         }
 
         public string Riassunto()
@@ -159,6 +164,7 @@ namespace Social90FM
                 if (card != null) card.Battito(ora);
                 Istantaneo.Battito(ora);
                 Condivisione.Battito(ora);
+                Volti.Battito(ora);
                 Avviso.Battito(ora);
                 if (ora - prossimoGiro < 0) return;
                 prossimoGiro = ora + 1000;
@@ -907,6 +913,8 @@ namespace Social90FM
             "game.GameCurrentManager.Team.LastFixture", "game.GameCurrentManagerClubTeam",
             "game.GameCurrentManagerClubTeam.LastFixture"
         };
+        // Servono al gioco per scegliere il volto da mostrare.
+        static readonly string[] CampiGioco = { "game.UsesPregeneratedNewgenPortraits", "game.CurrentGameDay" };
         static readonly string[] Campi =
         {
             "HomeTeam.Name", "AwayTeam.Name", "HomeTeam.Club.UniqueId", "AwayTeam.Club.UniqueId",
@@ -919,16 +927,20 @@ namespace Social90FM
             "IsSecondLeg", "AggregateHomeScore", "AggregateAwayScore", "Competition.PrimaryColor",
             "PlayerOfTheMatch.UniqueId", "PlayerOfTheMatch.Name", "PlayerOfTheMatchRating", "PlayerOfTheMatch.Team.Name",
             "Result", "ResultType", "HomeTeamWon", "AwayTeamWon",
-            "Competition.SecondaryColor", "Competition.TertiaryColor"
+            "Competition.SecondaryColor", "Competition.TertiaryColor",
+            "HomeTeam", "HomeTeam.Club", "AwayTeam", "AwayTeam.Club", "PlayerOfTheMatch", "PlayerOfTheMatch.Team.Club.UniqueId",
+            "PlayerOfTheMatch.PositionCombinedString", "PlayerOfTheMatch.Regenerated", "PlayerOfTheMatch.IsPersonFemale",
+            "PlayerOfTheMatch.NewgenAppearanceDescription", "PlayerOfTheMatch.NewgenOfflineAppearanceDescription"
         };
         static readonly string[] CampiEvento = 
         {
             "Player.Name", "Player.Surname", "Player.Team.Name", "EventType", "TimeString",
-            "Player.InitialSurname", "Player2.InitialSurname", "IncidentType", "TeamSelectionIndex"
+            "Player.InitialSurname", "Player2.InitialSurname", "IncidentType", "TeamSelectionIndex", "Player", "Player2", "Player.UniqueId"
         };
         const int EventiCasa = 9, EventiOspiti = 10, TestoCasa = 11, TestoOspiti = 12, DataCasa = 13, DataOspiti = 14,
             Fatti = 15, Competizioni = 16, NomeCompetizione = 17, LungoCasa = 18, LungoOspiti = 19,
-            Ritorno = 20, SommaCasa = 21, SommaOspiti = 22, Colore = 23, IdMigliore = 24, NomeMigliore = 25, Voto = 26, SquadraMigliore = 27, Esiti = 28, Colore2 = 32, Colore3 = 33;
+            Ritorno = 20, SommaCasa = 21, SommaOspiti = 22, Colore = 23, IdMigliore = 24, NomeMigliore = 25, Voto = 26, SquadraMigliore = 27, Esiti = 28, Colore2 = 32, Colore3 = 33,
+            ChiCasa = 34, ChiOspiti = 36, ChiMigliore = 38, SocietaMigliore = 39, Ruolo = 40, Rigenerato = 41, Donna = 42, Aspetto = 43, AspettoPronto = 44;
         static readonly string[] CampiProssima = { "HomeTeam.Club.UniqueId", "AwayTeam.Club.UniqueId", "Competition.UniqueId", "Competition.Name",
             "Competition.PrimaryColor", "Competition.SecondaryColor", "Competition.TertiaryColor" };
         static readonly Dictionary<string, string[]> competizioni = new Dictionary<string, string[]>();
@@ -952,6 +964,7 @@ namespace Social90FM
             public Bindings.Key Nodo;
             public Bindings.Key[] Chiavi;
             public string Nome, Squadra, Minuto, Assist, Indice;
+            public TypedValue Chi, ChiAssist;
             public int Tipo;
         }
 
@@ -962,7 +975,7 @@ namespace Social90FM
 
         readonly bool conEventi;
         readonly List<Evento> eventi = new List<Evento>();
-        Bindings.Key[] chiavi, prossima, tappe;
+        Bindings.Key[] chiavi, prossima, tappe, gioco;
         int fase, radice, da;
 
         internal Lettura(bool conEventi) { this.conEventi = conEventi; }
@@ -995,6 +1008,7 @@ namespace Social90FM
                     if (radice == 0) dati = Sistema();
                     if (dati == null) { Stato = "archivio dati non trovato"; return true; }
                     if (tappe == null) tappe = Apri("", Tappe);
+                    if (gioco == null) gioco = Apri("", CampiGioco);
                     chiavi = Apri(Radici[radice], Campi);
                     prossima = Apri(Radici[radice].Replace("LastFixture", "NextFixture"), CampiProssima);
                     da = ora;
@@ -1009,6 +1023,9 @@ namespace Social90FM
                     for (int i = 0; i < 7; i++) if (Testo(chiavi[i]).Length == 0) base1 = false;
                     bool liste = !conEventi || (Pronto(4, EventiCasa, TestoCasa) && Pronto(5, EventiOspiti, TestoOspiti) && Testo(chiavi[NomeMigliore]).Length > 0 && Testo(chiavi[Voto]).Length > 0);
                     if (!(base1 && liste) && !scaduto) return false;
+                    // Ruolo e aspetto si aspettano poco: senza, la card esce lo stesso.
+                    if (conEventi && ora - da < 1500 && (Testo(chiavi[Ruolo]).Length == 0
+                        || (Vero(chiavi[Rigenerato]) && Valore(chiavi[Aspetto]) == null && Valore(chiavi[AspettoPronto]) == null))) return false;
                     if (!Leggi())
                     {
                         if (radice + 1 >= Radici.Length && Stato == "nessuna") Stato = Percorso();
@@ -1020,6 +1037,7 @@ namespace Social90FM
                         return true;
                     }
                     if (!conEventi) { Chiudi(); return true; }
+                    ChiediVolto(Esito);
                     ApriEventi(chiavi[EventiCasa], 0);
                     ApriEventi(chiavi[EventiOspiti], 1);
                     ApriEventi(chiavi[Fatti], 2);
@@ -1129,6 +1147,27 @@ namespace Social90FM
             return o == null ? null : o.TryCast<Il2CppSystem.Collections.Generic.List<TypedValue>>();
         }
 
+        static bool Vero(Bindings.Key k) { return string.Equals(Testo(k), "true", StringComparison.OrdinalIgnoreCase); }
+
+        // Il volto che FM mostra per il migliore in campo: per i giocatori inventati dal gioco lo disegna al momento.
+        void ChiediVolto(Partita p)
+        {
+            if (p.IdMigliore <= 0 || gioco == null) return;
+            TypedValue aspetto = Valore(chiavi[Vero(gioco[0]) ? AspettoPronto : Aspetto]) ?? Valore(chiavi[Aspetto]) ?? Valore(chiavi[AspettoPronto]);
+            string esito = Volti.Chiedi(p.IdMigliore, Firma, Valore(chiavi[IdMigliore]), Valore(chiavi[Rigenerato]), Valore(chiavi[Donna]), aspetto, Valore(gioco[1]));
+            p.Diario.AppendLine("volto di FM: " + esito + " | generato " + Testo(chiavi[Rigenerato]) + " | aspetto " + (aspetto == null ? "manca" : "si"));
+        }
+
+        // Copia di un riferimento: resta valida anche quando la lettura chiude i suoi dati.
+        static TypedValue Riferimento(Bindings.Key k)
+        {
+            TypedValue v = Valore(k);
+            if (v == null) return null;
+            Il2CppSystem.Type t = v.DataType;
+            if (t == null || !t.FullName.EndsWith("Reference") || t.FullName.EndsWith("NullReference")) return null;
+            return TypedValue.CreateCopyFrom(v);
+        }
+
         static string Genere(Bindings.Key k)
         {
             TypedValue v = Valore(k);
@@ -1179,6 +1218,11 @@ namespace Social90FM
             p.Competizione = Testo(chiavi[NomeCompetizione]);
             p.Diario.AppendLine("ultima partita: " + Stato + " | codici " + t[2] + "/" + t[3] + " | marcatori " + t[8]);
             LeggiExtra(p);
+            // La squadra; se manca, la societa'.
+            p.ChiCasa = Riferimento(chiavi[ChiCasa]) ?? Riferimento(chiavi[ChiCasa + 1]);
+            p.ChiOspiti = Riferimento(chiavi[ChiOspiti]) ?? Riferimento(chiavi[ChiOspiti + 1]);
+            p.ChiMigliore = Riferimento(chiavi[ChiMigliore]);
+            p.Diario.AppendLine("pagine: " + Genere(chiavi[ChiCasa]) + " / " + Genere(chiavi[ChiCasa + 1]) + " / " + Genere(chiavi[ChiOspiti]) + " / " + Genere(chiavi[ChiMigliore]));
             string data = t[6];
             if (Testo(chiavi[DataCasa]) == data) scrittiCasa = Testo(chiavi[TestoCasa]);
             if (Testo(chiavi[DataOspiti]) == data) scrittiOspiti = Testo(chiavi[TestoOspiti]);
@@ -1195,7 +1239,14 @@ namespace Social90FM
             long.TryParse(Testo(chiavi[IdMigliore]), out p.IdMigliore);
             p.Migliore = Testo(chiavi[NomeMigliore]);
             p.Voto = Decimale(Testo(chiavi[Voto]));
+            p.Ruolo = Testo(chiavi[Ruolo]).Trim();
             p.SquadraMigliore = Testo(chiavi[SquadraMigliore]);
+            // Un giovane aggregato alla prima squadra risulta ancora della sua ("X U20"): si guarda anche la societa'.
+            int lato = Lato(p, p.SquadraMigliore);
+            long societa;
+            if (lato == 0 && p.IdCasa != p.IdOspiti && long.TryParse(Testo(chiavi[SocietaMigliore]), out societa) && societa != 0)
+                lato = societa == p.IdCasa ? 1 : societa == p.IdOspiti ? 2 : 0;
+            p.ClubMigliore = lato == 1 ? p.IdCasa : lato == 2 ? p.IdOspiti : 0;
             int a, b;
             if (string.Equals(Testo(chiavi[Ritorno]), "true", StringComparison.OrdinalIgnoreCase)
                 && int.TryParse(Testo(chiavi[SommaCasa]), out a) && int.TryParse(Testo(chiavi[SommaOspiti]), out b))
@@ -1204,9 +1255,20 @@ namespace Social90FM
                 p.SommaOspiti = b;
             }
             p.Diario.Append("extra: ritorno " + Testo(chiavi[Ritorno]) + " | somma " + Testo(chiavi[SommaCasa]) + "-" + Testo(chiavi[SommaOspiti])
-                + " | colori " + string.Join(" ", colori) + " | migliore " + p.IdMigliore + " " + p.Migliore + " (" + p.SquadraMigliore + ") voto " + Testo(chiavi[Voto]) + " | esito");
+                + " | colori " + string.Join(" ", colori) + " | migliore " + p.IdMigliore + " " + p.Migliore + " (" + p.SquadraMigliore + ") ruolo " + p.Ruolo + " voto " + Testo(chiavi[Voto]) + " | esito");
             for (int i = Esiti; i < Esiti + 4; i++) p.Diario.Append(" " + Testo(chiavi[i]) + ";");
             p.Diario.AppendLine();
+        }
+
+        // 1 casa, 2 ospiti, 0 nessuna delle due. "X U20" vale per "X", se l'altra squadra non corrisponde anche lei.
+        static int Lato(Partita p, string squadra)
+        {
+            if (squadra.Length == 0) return 0;
+            if (squadra == p.Casa) return 1;
+            if (squadra == p.Ospiti) return 2;
+            bool casa = p.Casa.Length > 0 && squadra.StartsWith(p.Casa + " ", StringComparison.Ordinal);
+            bool ospiti = p.Ospiti.Length > 0 && squadra.StartsWith(p.Ospiti + " ", StringComparison.Ordinal);
+            return casa == ospiti ? 0 : casa ? 1 : 2;
         }
 
         // "7,76" o "7.7600002" diventano "7.76".
@@ -1214,7 +1276,8 @@ namespace Social90FM
         {
             double n;
             if (!double.TryParse(t.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out n) || n <= 0) return "";
-            return n.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            // Il 10 pieno senza decimali: con quelli coprirebbe logo e QR.
+            return n.ToString(n >= 9.995 ? "0" : "0.00", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         // I rigori finali stanno tra gli eventi: 4 segnato, 5 sbagliato. L'elenco lungo non li raggruppa.
@@ -1260,6 +1323,8 @@ namespace Social90FM
             ChiudiPartita();
             if (dati != null && tappe != null) for (int i = 0; i < tappe.Length; i++) dati.Unbind(ref tappe[i], richiamo);
             tappe = null;
+            if (dati != null && gioco != null) for (int i = 0; i < gioco.Length; i++) dati.Unbind(ref gioco[i], richiamo);
+            gioco = null;
         }
 
         void ChiudiPartita()
@@ -1287,9 +1352,15 @@ namespace Social90FM
                 e.Minuto = Testo(e.Chiavi[4]);
                 e.Assist = Testo(e.Chiavi[6]);
                 e.Indice = Testo(e.Chiavi[8]);
+                e.Chi = Riferimento(e.Chiavi[9]);
+                e.ChiAssist = Riferimento(e.Chiavi[10]);
                 if (!int.TryParse(Testo(e.Chiavi[e.Lista == 2 ? 7 : 3]), out e.Tipo)) e.Tipo = -1;
+                // Se il migliore ha segnato, l'elenco in cui sta dice con chi ha giocato. Gli autogol (1) no.
+                long chi;
+                if (e.Lista != 2 && e.Tipo >= 0 && e.Tipo != 1 && Esito.IdMigliore != 0 && long.TryParse(Testo(e.Chiavi[11]), out chi) && chi == Esito.IdMigliore)
+                    Esito.ClubMigliore = e.Lista == 0 || e.Lista == 3 ? Esito.IdCasa : Esito.IdOspiti;
                 Esito.Diario.AppendLine("evento lista " + e.Lista + " | " + e.Minuto + " | tipo " + e.Tipo + " | " + e.Nome + " | " + e.Squadra
-                    + " | assist " + e.Assist + " | indice " + e.Indice);
+                    + " | assist " + e.Assist + " | indice " + e.Indice + " | pagine " + Genere(e.Chiavi[9]) + " / " + Genere(e.Chiavi[10]));
             }
         }
 
@@ -1301,7 +1372,7 @@ namespace Social90FM
             foreach (Evento e in eventi)
             {
                 if (e.Lista != 2 || e.Indice.Length == 0) continue;
-                int lato = e.Squadra == p.Casa ? 1 : e.Squadra == p.Ospiti ? 2 : 0;
+                int lato = Lato(p, e.Squadra);
                 int gia;
                 if (lato > 0) lati[e.Indice] = lati.TryGetValue(e.Indice, out gia) && gia != lato ? 3 : lato;
             }
@@ -1312,7 +1383,7 @@ namespace Social90FM
                 if (e.Lista != 2) continue;
                 bool gol = e.Tipo >= 0 && e.Tipo <= 3, rosso = e.Tipo == 5 || e.Tipo == 14 || e.Tipo == 15;
                 if (!gol && !rosso && e.Tipo != 38) continue;
-                int lato = e.Squadra == p.Casa ? 1 : e.Squadra == p.Ospiti ? 2 : 0;
+                int lato = Lato(p, e.Squadra);
                 if (lato == 0) lati.TryGetValue(e.Indice, out lato);
                 if (e.Nome.Length == 0 || lato == 0 || lato == 3) { if (gol) reti.Add(null); continue; }
                 foreach (string minuto in Minuti(e.Minuto))
@@ -1320,11 +1391,12 @@ namespace Social90FM
                     if (gol)
                     {
                         Rete r = Nuova(e.Nome, minuto, (lato == 1) != (e.Tipo == 2), e.Tipo == 2, e.Tipo == 3);
-                        if (e.Tipo != 2) r.Assist = e.Assist;
+                        r.Chi = e.Chi;
+                        if (e.Tipo != 2) { r.Assist = e.Assist; r.ChiAssist = e.ChiAssist; }
                         if (r.Casa) casa++;
                         reti.Add(r);
                     }
-                    else p.Cartellini.Add(NuovoCartellino(e.Nome, minuto, lato == 1, rosso));
+                    else p.Cartellini.Add(NuovoCartellino(e.Nome, minuto, lato == 1, rosso, e.Chi));
                 }
             }
             if (reti.Contains(null) || casa != p.GolCasa || reti.Count - casa != p.GolOspiti) return false;
@@ -1350,7 +1422,8 @@ namespace Social90FM
                     {
                         Rete r = Nuova(e.Nome, minuto, (e.Lista == prima) != (e.Tipo == 1 && prova == 1), e.Tipo == 1, e.Tipo == 2);
                         // Con piu' gol nella stessa voce non si sa a quale si riferisca l'assist.
-                        if (e.Tipo == 0 && minuti.Count == 1) r.Assist = e.Assist;
+                        r.Chi = e.Chi;
+                        if (e.Tipo == 0 && minuti.Count == 1) { r.Assist = e.Assist; r.ChiAssist = e.ChiAssist; }
                         if (r.Casa) casa++;
                         reti.Add(r);
                     }
@@ -1363,7 +1436,7 @@ namespace Social90FM
             if (p.Cartellini.Count > 0) return p.MarcatoriSicuri;
             foreach (Evento e in eventi)
                 if ((e.Lista == prima || e.Lista == prima + 1) && e.Tipo == 3 && e.Nome.Length > 0)
-                    foreach (string minuto in Minuti(e.Minuto)) p.Cartellini.Add(NuovoCartellino(e.Nome, minuto, e.Lista == prima, true));
+                    foreach (string minuto in Minuti(e.Minuto)) p.Cartellini.Add(NuovoCartellino(e.Nome, minuto, e.Lista == prima, true, e.Chi));
             return p.MarcatoriSicuri;
         }
 
@@ -1383,10 +1456,10 @@ namespace Social90FM
             return r;
         }
 
-        static Cartellino NuovoCartellino(string nome, string minuto, bool casa, bool rosso)
+        static Cartellino NuovoCartellino(string nome, string minuto, bool casa, bool rosso, TypedValue chi)
         {
             Cartellino c = new Cartellino();
-            c.Nome = nome; c.Minuto = minuto; c.Casa = casa; c.Rosso = rosso;
+            c.Nome = nome; c.Minuto = minuto; c.Casa = casa; c.Rosso = rosso; c.Chi = chi;
             return c;
         }
 
@@ -1497,6 +1570,108 @@ namespace Social90FM
 
     // Trova i loghi nella cartella "graphics" dell'utente seguendo i config.xml dei pacchetti.
     // La ricerca legge solo file e gira a parte, cosi' il gioco non rallenta.
+    // Il volto di un giocatore come lo mostra FM, compresi quelli che il gioco disegna per i suoi giocatori inventati.
+    // Si chiede al gioco con gli stessi dati della sua interfaccia e si aspetta che sia pronto.
+    internal static class Volti
+    {
+        const int Attesa = 60000, Pausa = 5000, Prove = 3;
+        static long codice, generato;
+        static string partita = "", indirizzo = "";
+        // Tenuti vivi qui finche' il gioco non ha finito.
+        static Il2CppSystem.Object ricetta;
+        static ResourceHandle<UnityEngine.Texture2D> richiesta;
+        static bool attiva;
+        static int prove, scade, prossimo = Environment.TickCount;
+
+        internal static string Chiedi(long id, string firma, TypedValue numero, TypedValue rigenerato, TypedValue donna, TypedValue aspetto, TypedValue giorno)
+        {
+            if (id == codice && firma == partita && (attiva || generato == id)) return indirizzo;
+            Chiudi();
+            // Lo stesso codice puo' indicare un'altra persona in un'altra carriera: il volto si richiede a ogni partita.
+            if (generato != 0) Loghi.Scorda(Loghi.Volto(generato));
+            generato = 0;
+            codice = id;
+            partita = firma;
+            indirizzo = "";
+            try { indirizzo = Indirizzo(numero, rigenerato, donna, aspetto, giorno); }
+            catch (Exception e) { Regista.Errore("volto", e); }
+            // "person_default" e' la risposta per chi non ha una foto.
+            if (indirizzo.Length == 0 || indirizzo.StartsWith("person_default", StringComparison.Ordinal)) return indirizzo;
+            attiva = true;
+            prove = 0;
+            prossimo = Environment.TickCount;
+            scade = prossimo + Attesa;
+            return indirizzo;
+        }
+
+        // I numeri sono i nomi che il gioco da' ai campi: codice, generato, donna, aspetto, giorno.
+        static string Indirizzo(TypedValue numero, TypedValue rigenerato, TypedValue donna, TypedValue aspetto, TypedValue giorno)
+        {
+            if (numero == null) return "";
+            DynamicReference r = new DynamicReference();
+            r.Add(1970170212u, numero);
+            if (rigenerato != null) r.Add(1349674343u, rigenerato);
+            if (donna != null) r.Add(1316385136u, donna);
+            if (aspetto != null) r.Add(1094857046u, aspetto);
+            if (giorno != null) r.Add(1131498817u, giorno);
+            Il2CppSystem.Object dati;
+            string t = FM.UI.DatabaseObjectImageHelpers.ConvertDynamicReferenceToAddressableID(r, (FM.UI.DatabaseTableType)1, out dati, false);
+            ricetta = dati;
+            return t ?? "";
+        }
+
+        internal static void Battito(int ora)
+        {
+            if (!attiva || ora - prossimo < 0) return;
+            prossimo = ora + 200;
+            try { Passo(ora); }
+            catch (Exception e) { Regista.Errore("volto", e); Chiudi(); }
+        }
+
+        static void Passo(int ora)
+        {
+            if (ora - scade >= 0) { Chiudi(); return; }
+            // Prima si finisce di cercare tra le foto di chi gioca.
+            long id = Loghi.Volto(codice);
+            if (!Loghi.Cercato(id)) return;
+            if (Loghi.Pronto(id)) { Chiudi(); return; }
+            if (richiesta == null)
+            {
+                prove++;
+                richiesta = ResourcesSubsystem.LoadAssetAsync<UnityEngine.Texture2D>(indirizzo, null, ricetta);
+                return;
+            }
+            if (!richiesta.IsCompleted) return;
+            UnityEngine.Texture2D t = richiesta.Result;
+            byte[] b = t == null ? null : Loghi.Copia(t, 0);
+            Lascia();
+            if (b != null)
+            {
+                Loghi.Aggiungi(id, b);
+                generato = codice;
+                Chiudi();
+            }
+            else if (prove >= Prove) Chiudi();
+            else prossimo = ora + Pausa;
+        }
+
+        static void Lascia()
+        {
+            ResourceHandle<UnityEngine.Texture2D> r = richiesta;
+            richiesta = null;
+            if (r == null) return;
+            try { r.Release(); }
+            catch (Exception e) { Regista.Errore("volto", e); }
+        }
+
+        static void Chiudi()
+        {
+            attiva = false;
+            Lascia();
+            ricetta = null;
+        }
+    }
+
     internal static class Loghi
     {
         static readonly object chiave = new object();
@@ -1510,13 +1685,34 @@ namespace Social90FM
         // Le persone hanno codici propri, che potrebbero coincidere con quelli dei club.
         internal static long Volto(long id) { return id > 0 ? Persone + id : 0; }
 
+        static int ricerche;
+
+        // Vero quando l'immagine e' gia' stata cercata nella cartella graphics.
+        internal static bool Cercato(long id)
+        {
+            lock (chiave) return chiesti.Contains(id) && ricerche == 0;
+        }
+
+        // Un'immagine presa dal gioco: quelle della cartella graphics hanno la precedenza.
+        internal static void Aggiungi(long id, byte[] b)
+        {
+            lock (chiave) if (!dati.ContainsKey(id)) dati[id] = b;
+        }
+
+        internal static void Scorda(long id)
+        {
+            lock (chiave) dati.Remove(id);
+            pronti.Remove(id);
+        }
+
         // I codici negativi indicano una competizione.
         internal static void Cerca(params long[] ids)
         {
             List<long> mancano = new List<long>();
             lock (chiave) foreach (long id in ids) if (id != 0 && chiesti.Add(id)) mancano.Add(id);
             if (mancano.Count == 0) return;
-            Thread t = new Thread(delegate() { Leggi(mancano); });
+            Interlocked.Increment(ref ricerche);
+            Thread t = new Thread(delegate() { try { Leggi(mancano); } finally { Interlocked.Decrement(ref ricerche); } });
             t.IsBackground = true;
             t.Start();
         }
@@ -1624,6 +1820,90 @@ namespace Social90FM
             t = DaByte(b);
             pronti[id] = t;
             return t;
+        }
+
+        // La sagoma che FM mostra a chi non ha una foto. Si prende dal gioco installato: non e' tra i file del plugin.
+        const string PaccoSagome = "fm_Data\\StreamingAssets\\AddrData\\players-default_assets_all.bundle";
+        const string NomePacco = "e6c274bd49f123161224b2a7d63183d9.bundle", NomeSagoma = "12baf6c97e47dbb43bdfbe4c18e924ca";
+        const int LatoSagoma = 180;
+        static byte[] sagoma;
+        static UnityEngine.Texture2D sagomaPronta;
+        static int prossimaSagoma = Environment.TickCount;
+
+        internal static byte[] DatiSagoma()
+        {
+            int ora = Environment.TickCount;
+            if (sagoma != null || ora - prossimaSagoma < 0) return sagoma;
+            prossimaSagoma = ora + 5000;
+            try { sagoma = CopiaSagoma(); }
+            catch (Exception e) { Regista.Errore("sagoma", e); }
+            return sagoma;
+        }
+
+        internal static UnityEngine.Texture2D Sagoma()
+        {
+            if (sagomaPronta != null) return sagomaPronta;
+            byte[] b = DatiSagoma();
+            if (b != null) sagomaPronta = DaByte(b);
+            return sagomaPronta;
+        }
+
+        static byte[] CopiaSagoma()
+        {
+            // Se il gioco ha gia' aperto il pacchetto si usa il suo, senza chiuderlo; un pacchetto non si apre due volte.
+            var aperti = UnityEngine.AssetBundle.GetAllLoadedAssetBundles_Native();
+            for (int i = 0; aperti != null && i < aperti.Length; i++)
+                if (aperti[i] != null && aperti[i].name == NomePacco) return Copia(aperti[i]);
+            string file = Path.Combine(Paths.GameRootPath, PaccoSagome);
+            if (!File.Exists(file)) return null;
+            // Chiedere il risultato subito fa finire il caricamento sul posto: sono 160 KB.
+            UnityEngine.AssetBundle pacco = UnityEngine.AssetBundle.LoadFromFileAsync(file).assetBundle;
+            if (pacco == null) return null;
+            try { return Copia(pacco); }
+            finally { pacco.Unload(true); }
+        }
+
+        static byte[] Copia(UnityEngine.AssetBundle pacco)
+        {
+            UnityEngine.Object o = pacco.LoadAssetAsync(NomeSagoma, Regista.Tipo<UnityEngine.Texture2D>()).asset;
+            UnityEngine.Texture2D t = o == null ? null : o.TryCast<UnityEngine.Texture2D>();
+            if (t == null) return null;
+            // La sagoma sta nell'angolo in basso a sinistra: il resto e' vuoto.
+            return Copia(t, LatoSagoma);
+        }
+
+        // Le immagini del gioco stanno solo nella scheda video: si disegna su una superficie e si rilegge.
+        // Con un lato si tiene solo il quadrato in basso a sinistra; con 0 tutta l'immagine.
+        internal static byte[] Copia(UnityEngine.Texture2D t, int lato)
+        {
+            int larga = t.width, alta = t.height;
+            while (larga > 512 || alta > 512) { larga /= 2; alta /= 2; }
+            int tieni = lato > 0 ? lato : larga, righe = lato > 0 ? lato : alta;
+            if (larga < 1 || alta < 1 || larga < tieni || alta < righe) return null;
+            UnityEngine.RenderTexture prima = UnityEngine.RenderTexture.active;
+            UnityEngine.RenderTexture tela = new UnityEngine.RenderTexture(larga, alta, 0);
+            UnityEngine.Texture2D copia = new UnityEngine.Texture2D(larga, alta);
+            try
+            {
+                UnityEngine.Graphics.Blit(t, tela);
+                UnityEngine.RenderTexture.active = tela;
+                copia.ReadPixels(new UnityEngine.Rect(0f, 0f, larga, alta), 0, 0);
+                // Quattro byte per punto, dalla riga piu' bassa.
+                var punti = copia.GetRawTextureData();
+                if (punti == null || punti.Length < larga * alta * 4) return null;
+                byte[] grezzo = new byte[(tieni * 4 + 1) * righe];
+                for (int y = 0; y < righe; y++)
+                    for (int x = 0; x < tieni * 4; x++)
+                        grezzo[y * (tieni * 4 + 1) + 1 + x] = punti[(righe - 1 - y) * larga * 4 + x];
+                return Qr.Png(grezzo, tieni, righe, 6);
+            }
+            finally
+            {
+                UnityEngine.RenderTexture.active = prima;
+                tela.Release();
+                UnityEngine.Object.Destroy(tela);
+                UnityEngine.Object.Destroy(copia);
+            }
         }
 
         internal static UnityEngine.Texture2D DaByte(byte[] b)
@@ -1802,10 +2082,10 @@ namespace Social90FM
         bool sopra, mostrata;
         int daQuando;
 
-        internal Tasto(UnityEngine.Texture2D icona, string testo, int lato, int misuraIcona, UnityEngine.Color fondo, Action azione)
-            : this(Pezzi.Figura(icona, misuraIcona), testo, lato, lato, fondo, azione) { }
+        internal Tasto(UnityEngine.Texture2D icona, string testo, int lato, int misuraIcona, UnityEngine.Color fondo, Action azione, bool aDestra = false)
+            : this(Pezzi.Figura(icona, misuraIcona), testo, lato, lato, fondo, azione, aDestra) { }
 
-        internal Tasto(VisualElement figura, string testo, int largo, int alto, UnityEngine.Color fondo, Action azione)
+        internal Tasto(VisualElement figura, string testo, int largo, int alto, UnityEngine.Color fondo, Action azione, bool aDestra = false)
         {
             this.azione = azione;
             Corpo = Pezzi.Scatola();
@@ -1830,7 +2110,8 @@ namespace Social90FM
             etichetta = Pezzi.Etichetta(testo, 12, Pezzi.Chiaro, Caratteri.Piccolo);
             IStyle e = etichetta.style;
             e.position = new StyleEnum<Position>(Position.Absolute);
-            e.right = Pezzi.Px(largo + 8);
+            // Compare dal lato dove c'e' posto.
+            if (aDestra) e.left = Pezzi.Px(largo + 8); else e.right = Pezzi.Px(largo + 8);
             e.top = Pezzi.Px((alto - 24) / 2f);
             e.height = Pezzi.Px(24);
             e.paddingLeft = Pezzi.Px(10); e.paddingRight = Pezzi.Px(10); e.paddingTop = Pezzi.Px(4); e.paddingBottom = Pezzi.Px(4);
@@ -2056,6 +2337,70 @@ namespace Social90FM
         }
     }
 
+    // Apre la pagina di un giocatore o di una squadra come fa il gioco quando si clicca un nome:
+    // stesso evento, quindi stessa pagina e stesso "indietro".
+    internal static class Pagine
+    {
+        internal static bool Apri(TypedValue chi)
+        {
+            try { return Manda(chi); }
+            catch (Exception e) { Regista.Errore("pagina", e); return false; }
+        }
+
+        static bool Manda(TypedValue chi)
+        {
+            var elenco = GameSubsystems.s_subsystems;
+            if (chi == null || chi.IsNull || elenco == null) return false;
+            for (int i = 0; i < elenco.Count; i++)
+            {
+                ISubsystem s = elenco[i];
+                EventSubsystem eventi = s == null ? null : s.TryCast<EventSubsystem>();
+                if (eventi == null) continue;
+                EmbeddedDataClickedEvent clic = new EmbeddedDataClickedEvent();
+                clic.Record = EmbeddedDataClickedEvent.PackValueInRecordForEvent(chi);
+                eventi.SendEvent(clic);
+                return true;
+            }
+            return false;
+        }
+    }
+
+    // Un nome da cliccare: si sottolinea al passaggio del mouse. Prende la misura del testo che contiene.
+    internal class Collegamento
+    {
+        internal readonly VisualElement Corpo;
+        // Tenuto vivo qui perche' il gioco non lo vede.
+        readonly Action azione;
+        // Mette e toglie la sottolineatura, senza spostare niente.
+        internal Action<bool> Sottolinea;
+        bool sopra;
+
+        internal void Battito()
+        {
+            bool adesso = Corpo.hasHoverPseudoState;
+            if (adesso == sopra) return;
+            sopra = adesso;
+            if (Sottolinea != null) Sottolinea(adesso);
+        }
+
+        internal Collegamento(Action azione)
+        {
+            this.azione = azione;
+            Button b = new Button();
+            IStyle s = b.style;
+            s.width = new StyleLength(StyleKeyword.Auto); s.height = new StyleLength(StyleKeyword.Auto);
+            s.minWidth = Pezzi.Px(0); s.minHeight = Pezzi.Px(0);
+            s.paddingLeft = Pezzi.Px(0); s.paddingRight = Pezzi.Px(0); s.paddingTop = Pezzi.Px(0); s.paddingBottom = Pezzi.Px(0);
+            s.marginLeft = Pezzi.Px(0); s.marginRight = Pezzi.Px(0); s.marginTop = Pezzi.Px(0); s.marginBottom = Pezzi.Px(0);
+            StyleFloat zero = new StyleFloat(0f);
+            s.borderLeftWidth = zero; s.borderRightWidth = zero; s.borderTopWidth = zero; s.borderBottomWidth = zero;
+            s.backgroundColor = new StyleColor(new UnityEngine.Color(0f, 0f, 0f, 0f));
+            Pezzi.Raggio(s, 0);
+            b.add_clicked(this.azione);
+            Corpo = b;
+        }
+    }
+
     internal static class Pezzi
     {
         internal static readonly UnityEngine.Color Fondo = new UnityEngine.Color(0.055f, 0.055f, 0.063f, 1f);
@@ -2185,6 +2530,7 @@ namespace Social90FM
         public int Ordine;
         public string Icona, Nome, Minuto, Assist;
         public bool Casa;
+        public TypedValue Chi, ChiAssist;
     }
 
     // Passa la card al telefono: una pagina visibile solo nella rete locale, a un indirizzo casuale,
@@ -2279,14 +2625,17 @@ namespace Social90FM
             Campo(t, "colore", Tinta.Web(Tinta.Fascia(p.Colore)));
             Campo(t, "note", string.Join("\n", p.Note().ToArray()));
             Campo(t, "migliore", p.Migliore);
+            Campo(t, "ruolo", p.Ruolo);
             Campo(t, "voto", p.Voto);
-            Campo(t, "volto", Logo(f, "face.png", Loghi.Volto(p.IdMigliore)));
-            Campo(t, "logoMigliore", Logo(f, "club.png", Card.ClubMigliore(p)));
+            string volto = Logo(f, "face.png", Loghi.Volto(p.IdMigliore));
+            byte[] sagoma = volto.Length > 0 || p.Migliore.Length == 0 ? null : Loghi.DatiSagoma();
+            if (sagoma != null) { volto = "sagoma.png"; f[volto] = sagoma; }
+            Campo(t, "volto", volto);
+            Campo(t, "logoMigliore", Logo(f, "club.png", p.ClubMigliore));
             Campo(t, "casa", p.NomeCasa);
             Campo(t, "ospiti", p.NomeOspiti);
             Campo(t, "punteggio", p.GolCasa + " - " + p.GolOspiti);
             Campo(t, "competizione", p.Competizione);
-            Campo(t, "versione", "v" + Plugin.Versione);
             Campo(t, "logoCasa", Logo(f, "home.png", p.IdCasa));
             Campo(t, "logoOspiti", Logo(f, "away.png", p.IdOspiti));
             Campo(t, "logoComp", Logo(f, "comp.png", -p.IdComp));
@@ -2414,7 +2763,7 @@ namespace Social90FM
                     bool nero = a >= 0 && b >= 0 && a < Lato && b < Lato && q[a, b];
                     grezzo[y * (lato + 1) + 1 + x] = (byte)(nero ? 0 : 255);
                 }
-            return Png(grezzo, lato);
+            return Png(grezzo, lato, lato, 0);
         }
 
         static bool[,] Crea(byte[] testo)
@@ -2530,14 +2879,15 @@ namespace Social90FM
         }
 
         // PNG in grigio, senza compressione.
-        static byte[] Png(byte[] grezzo, int lato)
+        // Tipo 0: grigi. Tipo 6: colori con trasparenza.
+        internal static byte[] Png(byte[] grezzo, int larga, int alta, byte tipo)
         {
             MemoryStream f = new MemoryStream();
             f.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, 0, 8);
             MemoryStream t = new MemoryStream();
-            Intero(t, (uint)lato);
-            Intero(t, (uint)lato);
-            t.Write(new byte[] { 8, 0, 0, 0, 0 }, 0, 5);
+            Intero(t, (uint)larga);
+            Intero(t, (uint)alta);
+            t.Write(new byte[] { 8, tipo, 0, 0, 0 }, 0, 5);
             Blocco(f, "IHDR", t.ToArray());
 
             t = new MemoryStream();
@@ -2584,12 +2934,13 @@ namespace Social90FM
     internal class Card
     {
         internal const string Nome = "social90fm-card";
-        const int Durata = 15000;
-        const int DopoIlMouse = 3000;
+        const int Durata = 8000;
+        const int DopoIlMouse = 2000;
 
         readonly Partita p;
         VisualElement corpo;
         readonly List<Tasto> tasti = new List<Tasto>();
+        readonly List<Collegamento> collegamenti = new List<Collegamento>();
         UnityEngine.Texture2D codice;
         bool aperta, premuto;
         const int Risultato = 0, Giocatore = 1, Codice = 2;
@@ -2640,11 +2991,31 @@ namespace Social90FM
             Aggancia();
         }
 
+        // Aperta la pagina la card si toglie di mezzo; la capsula la riapre.
+        VisualElement Cliccabile(TypedValue chi, Action<bool> sottolinea)
+        {
+            Collegamento c = new Collegamento(delegate() { if (Pagine.Apri(chi)) Riduci(); });
+            c.Sottolinea = sottolinea;
+            collegamenti.Add(c);
+            return c.Corpo;
+        }
+
+        // Un nome: cliccabile se il gioco ha dato la sua pagina, altrimenti solo testo.
+        VisualElement Nominato(Label testo, string nome, TypedValue chi)
+        {
+            if (chi == null || nome.IndexOf('<') >= 0) return testo;
+            VisualElement v = Cliccabile(chi, delegate(bool si) { testo.text = si ? "<u>" + nome + "</u>" : nome; });
+            v.style.alignItems = new StyleEnum<Align>(Align.Center);
+            v.Add(testo);
+            return v;
+        }
+
         internal void Elimina()
         {
             if (corpo != null) corpo.RemoveFromHierarchy();
             corpo = null;
             tasti.Clear();
+            collegamenti.Clear();
         }
 
         // Se il gioco cambia schermata si riaggancia da sola.
@@ -2679,6 +3050,7 @@ namespace Social90FM
             prossimoControllo = ora + 100;
             if (corpo == null || corpo.panel == null) return;
             foreach (Tasto t in tasti) t.Battito(ora);
+            foreach (Collegamento l in collegamenti) l.Battito();
             // Scaduto l'indirizzo il codice non serve piu': si torna alla card.
             if (aperta && vista == Codice && codice != null && !Condivisione.Attiva) { Indietro(); return; }
             if (!aperta || vista == Codice) return;
@@ -2704,7 +3076,7 @@ namespace Social90FM
             return tasto.Corpo;
         }
 
-        const int Larga = 360, Alta = 450, Trama = 800, Testa = 64, Fascia = 132, Logo = 84, AltaRiga = 21, Foto = 240, Riquadro = 86, AltoNome = 313;
+        const int Larga = 360, Alta = 450, Trama = 800, Testa = 64, Fascia = 132, Logo = 84, AltaRiga = 21, Foto = 240, Riquadro = 86, AltoNome = 313, AltoRuolo = 342;
 
         VisualElement Intera()
         {
@@ -2716,10 +3088,8 @@ namespace Social90FM
             c.Add(Punteggio());
             c.Add(Eventi());
             VisualElement piede = Piede();
-            // La stella prima del QR: l'etichetta del QR le passa sopra.
-            if (p.Migliore.Length > 0 && p.Voto.Length > 0)
-                Angolo(piede, new Tasto(Icone.Prendi("star"), "Player of the match", 22, 12, Pezzi.Velo, ApriGiocatore), 50, 6);
-            Angolo(piede, new Tasto(Icone.Prendi("qr"), "Share", 22, 11, Pezzi.Velo, ApriCodice), 20, 6);
+            // Il QR subito dopo il logo, alto uguale, in tutte le card.
+            Angolo(piede, new Tasto(Icone.Prendi("qr"), "Share", 22, 11, Pezzi.Velo, ApriCodice, true), Larga - 103, 20);
             c.Add(piede);
             return c;
         }
@@ -2728,9 +3098,9 @@ namespace Social90FM
         VisualElement SchermoCodice()
         {
             VisualElement c = Fondo();
-            VisualElement testa = Fila(Centrata(Testa));
+            VisualElement testa = Centrata(Testa);
             testa.Add(Pezzi.Etichetta("Share", 17, Pezzi.Chiaro, Caratteri.Piccolo));
-            Angolo(testa, new Tasto(Icone.Prendi("back"), "Back", 22, 11, Pezzi.FondoTasto, Indietro), 20, 21);
+            Angolo(testa, new Tasto(Icone.Prendi("back"), "Back", 22, 11, Pezzi.FondoTasto, Indietro, true), Larga - 42, 21);
             c.Add(testa);
 
             VisualElement centro = Pezzi.Scatola();
@@ -2760,17 +3130,21 @@ namespace Social90FM
             VisualElement c = Fondo();
             // Il colore della competizione, scurito e inciso.
             Sfondo(c, "incisione", Alta);
-            UnityEngine.Texture2D club = Loghi.Immagine(ClubMigliore(p)), comp = Loghi.Immagine(-p.IdComp), volto = Loghi.Immagine(Loghi.Volto(p.IdMigliore));
+            UnityEngine.Texture2D club = Loghi.Immagine(p.ClubMigliore), comp = Loghi.Immagine(-p.IdComp), volto = Loghi.Immagine(Loghi.Volto(p.IdMigliore));
             Posa(c, Pezzi.Figura(Icone.Prendi("lamina"), 192, 206), 84, Riquadro);
             // Il taglio del collo coincide con il bordo basso del riquadro; la testa esce sopra.
             if (volto != null) Posa(c, Pezzi.Figura(volto, Foto), (Larga - Foto) / 2, Riquadro + 206 - Foto);
-            // Senza la foto resta lo stemma del club.
-            else if (club != null) Posa(c, Pezzi.Figura(club, 150), (Larga - 150) / 2, Riquadro + 28);
+            else
+            {
+                // Senza la foto, la sagoma di FM.
+                UnityEngine.Texture2D sagoma = Loghi.Sagoma();
+                if (sagoma != null) Posa(c, Pezzi.Figura(sagoma, Foto), (Larga - Foto) / 2, Riquadro + 206 - Foto);
+            }
 
             // Competizione e squadra, larghi quanto il logo del plugin e centrati tra il bordo della card e il riquadro.
             int sotto = Riquadro;
             if (comp != null) { Posa(c, Pezzi.Figura(comp, 53), 15.5f, sotto); sotto += 67; }
-            if (club != null && volto != null) Posa(c, Pezzi.Figura(club, 53), 15.5f, sotto);
+            if (club != null) Posa(c, Pezzi.Figura(club, 53), 15.5f, sotto);
 
             // Il voto viene prima di testi e pulsanti, che gli restano sopra.
             Voto(c);
@@ -2780,14 +3154,25 @@ namespace Social90FM
             titolo.style.letterSpacing = Pezzi.Px(1.76f);
             titolo.style.marginLeft = Pezzi.Px(1.76f);
             testa.Add(titolo);
-            Angolo(testa, new Tasto(Icone.Prendi("back"), "Back", 22, 11, Pezzi.VeloChiaro, Indietro), 20, 21);
+            Angolo(testa, new Tasto(Icone.Prendi("back"), "Back", 22, 11, Pezzi.VeloChiaro, Indietro, true), Larga - 42, 21);
             c.Add(testa);
 
             // I nomi molto lunghi si stringono per restare su una riga.
             float grande = p.Migliore.Length > 28 ? 22f * 28 / p.Migliore.Length : 22f, piccolo = grande * 18 / 22;
             // Le maiuscole iniziano a 0,3 del corpo.
-            VisualElement nome = RigaCentrale(AltoNome - grande * 0.3f);
+            VisualElement centro = RigaCentrale(AltoNome - grande * 0.3f), nome = null;
+            // Due corpi diversi: una riga unica, invece di due sottolineature. C'e' sempre, ma si vede solo col mouse sopra.
+            UnityEngine.Color niente = new UnityEngine.Color(0f, 0f, 0f, 0f);
+            nome = p.ChiMigliore == null ? Pezzi.Scatola()
+                : Cliccabile(p.ChiMigliore, delegate(bool si) { nome.style.borderBottomColor = new StyleColor(si ? Pezzi.Avorio : niente); });
+            centro.Add(nome);
+            Pezzi.Riga(nome);
             nome.style.alignItems = new StyleEnum<Align>(Align.FlexEnd);
+            if (p.ChiMigliore != null)
+            {
+                nome.style.borderBottomWidth = new StyleFloat(1f);
+                nome.style.borderBottomColor = new StyleColor(niente);
+            }
             // Il nome un po' piu' piccolo del cognome, sulla stessa linea di base. Chi ha un nome solo lo tiene grande.
             int spazio = p.Migliore.IndexOf(' ');
             if (spazio > 0)
@@ -2801,14 +3186,22 @@ namespace Social90FM
             Label cognome = Pezzi.Etichetta(p.Migliore.Substring(spazio + 1), 22, Pezzi.Avorio, Caratteri.Piccolo);
             cognome.style.fontSize = Pezzi.Px(grande);
             nome.Add(cognome);
-            c.Add(nome);
+            c.Add(centro);
+            // Il ruolo come lo scrive FM, nella lingua del gioco. Resta sopra il voto.
+            if (p.Ruolo.Length > 0)
+            {
+                VisualElement sottoNome = RigaCentrale(AltoRuolo - 12 * 0.3f);
+                Label ruolo = Pezzi.Etichetta(p.Ruolo, 12, Pezzi.OroPiatto, Caratteri.Medio);
+                if (p.Ruolo.Length > 34) ruolo.style.fontSize = Pezzi.Px(12f * 34 / p.Ruolo.Length);
+                sottoNome.Add(ruolo);
+                c.Add(sottoNome);
+            }
 
             VisualElement vuoto = Pezzi.Scatola();
             vuoto.style.flexGrow = new StyleFloat(1f);
             c.Add(vuoto);
-            // Il QR subito dopo il logo, alto uguale. Qui niente numero di versione: c'e' il voto.
-            VisualElement piede = Piede(false);
-            Angolo(piede, new Tasto(Icone.Prendi("qr"), "Share", 22, 11, Pezzi.VeloChiaro, ApriCodice), Larga - 103, 6);
+            VisualElement piede = Piede();
+            Angolo(piede, new Tasto(Icone.Prendi("qr"), "Share", 22, 11, Pezzi.VeloChiaro, ApriCodice, true), Larga - 103, 20);
             c.Add(piede);
             return c;
         }
@@ -2857,11 +3250,6 @@ namespace Social90FM
             v.Add(i);
         }
 
-        internal static long ClubMigliore(Partita p)
-        {
-            return p.SquadraMigliore == p.Casa ? p.IdCasa : p.SquadraMigliore == p.Ospiti ? p.IdOspiti : 0;
-        }
-
         // Colore della competizione con sopra trama e luci.
         void Sfondo(VisualElement v, string trama, int alta)
         {
@@ -2881,13 +3269,6 @@ namespace Social90FM
             c.style.overflow = new StyleEnum<Overflow>(Overflow.Hidden);
             c.style.backgroundColor = new StyleColor(Pezzi.Fondo);
             return c;
-        }
-
-        static VisualElement Fila(VisualElement v)
-        {
-            v.style.justifyContent = new StyleEnum<Justify>(Justify.FlexStart);
-            v.style.paddingLeft = Pezzi.Px(20);
-            return v;
         }
 
         void Angolo(VisualElement v, Tasto t, int destra, int sopra)
@@ -2911,17 +3292,21 @@ namespace Social90FM
 
         VisualElement Testata()
         {
-            VisualElement v = Fila(Centrata(Testa));
+            // Logo e nome centrati insieme; ai lati resta il posto dei pulsanti.
+            VisualElement v = Centrata(Testa);
             UnityEngine.Texture2D logo = Loghi.Immagine(-p.IdComp);
             if (logo != null) v.Add(Pezzi.Figura(logo, 38));
             if (p.Competizione.Length > 0)
             {
                 Label nome = Pezzi.Etichetta(p.Competizione, 17, Pezzi.Chiaro, Caratteri.Piccolo);
-                nome.style.maxWidth = Pezzi.Px(230);
+                nome.style.maxWidth = Pezzi.Px(logo != null ? 204 : 252);
                 nome.style.whiteSpace = new StyleEnum<WhiteSpace>(WhiteSpace.Normal);
                 if (logo != null) nome.style.marginLeft = Pezzi.Px(10);
                 v.Add(nome);
             }
+            // La stella sta dove nelle altre schermate c'e' "indietro".
+            if (p.Migliore.Length > 0 && p.Voto.Length > 0)
+                Angolo(v, new Tasto(Icone.Prendi("star"), "Player of the match", 22, 12, Pezzi.Velo, ApriGiocatore, true), Larga - 42, 21);
             Angolo(v, new Tasto(Icone.Chiudi, "Close", 22, 10, Pezzi.Velo, Riduci), 20, 21);
             return v;
         }
@@ -2933,7 +3318,7 @@ namespace Social90FM
             v.style.paddingBottom = Pezzi.Px(12);
             // Se un nome va a capo, anche l'altro riserva due righe: i loghi restano allineati.
             int righe = Math.Max(p.NomeCasa.Length, p.NomeOspiti.Length) > 15 ? 2 : 1;
-            v.Add(Squadra(p.NomeCasa, p.IdCasa, righe));
+            v.Add(Squadra(p.NomeCasa, p.IdCasa, righe, p.ChiCasa));
             VisualElement centro = Pezzi.Scatola();
             centro.style.width = Pezzi.Px(128);
             // Le cifre hanno spazio vuoto sotto: cosi' il blocco e' centrato a occhio.
@@ -2952,12 +3337,12 @@ namespace Social90FM
                 centro.Add(x);
             }
             v.Add(centro);
-            v.Add(Squadra(p.NomeOspiti, p.IdOspiti, righe));
+            v.Add(Squadra(p.NomeOspiti, p.IdOspiti, righe, p.ChiOspiti));
             return v;
         }
 
         // Logo e nome sotto. Senza il pacchetto dei loghi resta il nome, piu' grande.
-        static VisualElement Squadra(string nome, long id, int righe)
+        VisualElement Squadra(string nome, long id, int righe, TypedValue chi)
         {
             VisualElement v = Pezzi.Scatola();
             v.style.width = Pezzi.Px(114);
@@ -2974,7 +3359,7 @@ namespace Social90FM
                 l.style.marginTop = Pezzi.Px(6);
                 l.style.minHeight = Pezzi.Px(16 * righe);
             }
-            v.Add(l);
+            v.Add(Nominato(l, nome, chi));
             return v;
         }
 
@@ -2990,12 +3375,12 @@ namespace Social90FM
                 string icona = r.Autogol ? "owngoal" : "goal", nome = r.Nome + (r.Autogol ? " (OG)" : ""), tempo = Tempo(r.Minuto) + (r.Rigore ? " (P)" : "");
                 bool casa = r.Casa;
                 Voce gia = voci.Find(delegate(Voce x) { return x.Icona == icona && x.Nome == nome && x.Casa == casa; });
-                if (gia == null) { Inserisci(voci, icona, nome, r.Minuto, tempo, r.Assist, casa); continue; }
+                if (gia == null) { Inserisci(voci, icona, nome, r.Minuto, tempo, r.Assist, casa, r.Chi, r.ChiAssist); continue; }
                 gia.Minuto += ", " + tempo;
                 gia.Assist = "";
             }
             foreach (Cartellino c in p.Cartellini)
-                Inserisci(voci, c.Rosso ? "red" : "yellow", c.Nome, c.Minuto, Tempo(c.Minuto), "", c.Casa);
+                Inserisci(voci, c.Rosso ? "red" : "yellow", c.Nome, c.Minuto, Tempo(c.Minuto), "", c.Casa, c.Chi, null);
             return voci;
         }
 
@@ -3019,7 +3404,7 @@ namespace Social90FM
                 riga.style.backgroundColor = new StyleColor(new UnityEngine.Color(1f, 1f, 1f, 0.25f));
                 v.Add(riga);
             }
-            foreach (Voce x in voci) v.Add(RigaEvento(x.Icona, x.Nome, x.Minuto, x.Assist, x.Casa));
+            foreach (Voce x in voci) v.Add(RigaEvento(x));
             return v;
         }
 
@@ -3034,9 +3419,10 @@ namespace Social90FM
         }
 
         // A parita' di minuto resta l'ordine di arrivo.
-        static void Inserisci(List<Voce> voci, string icona, string nome, string minuto, string tempo, string assist, bool casa)
+        static void Inserisci(List<Voce> voci, string icona, string nome, string minuto, string tempo, string assist, bool casa, TypedValue chi, TypedValue chiAssist)
         {
             Voce v = new Voce();
+            v.Chi = chi; v.ChiAssist = chiAssist;
             v.Ordine = Ordine(minuto);
             v.Icona = icona; v.Nome = nome; v.Minuto = tempo; v.Assist = assist; v.Casa = casa;
             int i = voci.Count;
@@ -3045,53 +3431,66 @@ namespace Social90FM
         }
 
         // Casa: icona, minuto, nome, assist. Ospiti: lo stesso ordine allo specchio.
-        static VisualElement RigaEvento(string icona, string nome, string tempo, string assist, bool casa)
+        VisualElement RigaEvento(Voce x)
         {
+            const string autogol = " (OG)";
             VisualElement v = Pezzi.Scatola();
             Pezzi.Riga(v);
             v.style.height = Pezzi.Px(AltaRiga);
-            v.style.justifyContent = new StyleEnum<Justify>(casa ? Justify.FlexStart : Justify.FlexEnd);
-            Image figura = Pezzi.Figura(Icone.Prendi(icona), 15);
-            Label testo = Pezzi.Etichetta((casa ? tempo + " " + nome : nome + " " + tempo).Trim(), 14, Pezzi.Chiaro, Caratteri.Medio);
-            Image scarpa = null;
-            Label aiuto = null;
-            if (assist.Length > 0)
+            v.style.justifyContent = new StyleEnum<Justify>(x.Casa ? Justify.FlexStart : Justify.FlexEnd);
+            // Si sottolinea solo il nome, non il minuto o la sigla dell'autogol.
+            bool og = x.Nome.EndsWith(autogol);
+            string nome = og ? x.Nome.Substring(0, x.Nome.Length - autogol.Length) : x.Nome;
+            Image figura = Pezzi.Figura(Icone.Prendi(x.Icona), 15);
+            Label tempo = Pezzi.Etichetta(x.Minuto, 14, Pezzi.Chiaro, Caratteri.Medio);
+            Label testo = Pezzi.Etichetta(nome, 14, Pezzi.Chiaro, Caratteri.Medio);
+            Label sigla = og ? Pezzi.Etichetta("(OG)", 14, Pezzi.Chiaro, Caratteri.Medio) : null;
+            // Uno spazio largo quanto quello del carattere.
+            if (sigla != null) sigla.style.marginLeft = Pezzi.Px(2.8f);
+            if (x.Casa)
             {
-                scarpa = Pezzi.Figura(Icone.Prendi("assist"), 10);
-                aiuto = Pezzi.Etichetta(assist, 11, Pezzi.Tenue, Caratteri.Medio);
-            }
-            if (casa)
-            {
-                testo.style.marginLeft = Pezzi.Px(6);
-                v.Add(figura); v.Add(testo);
-                if (aiuto == null) return v;
+                figura.style.marginRight = Pezzi.Px(6);
+                v.Add(figura);
+                if (x.Minuto.Length > 0) { tempo.style.marginRight = Pezzi.Px(2.8f); v.Add(tempo); }
+                v.Add(Nominato(testo, nome, x.Chi));
+                if (sigla != null) v.Add(sigla);
+                if (x.Assist.Length == 0) return v;
+                Image scarpa = Pezzi.Figura(Icone.Prendi("assist"), 10);
                 scarpa.style.marginLeft = Pezzi.Px(10); scarpa.style.marginRight = Pezzi.Px(4);
-                v.Add(scarpa); v.Add(aiuto);
+                v.Add(scarpa);
+                v.Add(Nominato(Pezzi.Etichetta(x.Assist, 11, Pezzi.Tenue, Caratteri.Medio), x.Assist, x.ChiAssist));
                 return v;
             }
-            if (aiuto != null)
+            if (x.Assist.Length > 0)
             {
+                Image scarpa = Pezzi.Figura(Icone.Prendi("assist"), 10);
                 scarpa.style.marginLeft = Pezzi.Px(4); scarpa.style.marginRight = Pezzi.Px(10);
-                v.Add(aiuto); v.Add(scarpa);
+                v.Add(Nominato(Pezzi.Etichetta(x.Assist, 11, Pezzi.Tenue, Caratteri.Medio), x.Assist, x.ChiAssist));
+                v.Add(scarpa);
             }
-            testo.style.marginRight = Pezzi.Px(6);
-            v.Add(testo); v.Add(figura);
+            v.Add(Nominato(testo, nome, x.Chi));
+            if (sigla != null) v.Add(sigla);
+            if (x.Minuto.Length > 0) { tempo.style.marginLeft = Pezzi.Px(2.8f); v.Add(tempo); }
+            figura.style.marginLeft = Pezzi.Px(6);
+            v.Add(figura);
             return v;
         }
 
-        static VisualElement Piede() { return Piede(true); }
-
-        static VisualElement Piede(bool versione)
+        static VisualElement Piede()
         {
-            // In basso a sinistra, allineato alle icone degli eventi.
-            VisualElement v = Centrata(44);
+            // In basso a sinistra, allineato alle icone degli eventi. Sopra il logo, piccolo, il numero di versione.
+            VisualElement v = Centrata(58);
             v.style.justifyContent = new StyleEnum<Justify>(Justify.FlexStart);
             v.style.paddingLeft = Pezzi.Px(20);
-            v.style.paddingBottom = Pezzi.Px(10);
+            v.style.paddingTop = Pezzi.Px(20);
+            v.style.paddingBottom = Pezzi.Px(16);
             v.Add(Pezzi.Figura(Icone.Prendi("capsule"), 53, 22));
-            if (!versione) return v;
-            Label l = Pezzi.Etichetta("v" + Plugin.Versione, 12, Pezzi.FirmaChiara, Caratteri.Piccolo);
-            l.style.marginLeft = Pezzi.Px(8);
+            Label l = Pezzi.Etichetta("v" + Plugin.Versione, 10, Pezzi.FirmaChiara, Caratteri.Piccolo);
+            l.style.position = new StyleEnum<Position>(Position.Absolute);
+            l.style.left = Pezzi.Px(20);
+            l.style.top = Pezzi.Px(4);
+            l.style.width = Pezzi.Px(53);
+            l.style.unityTextAlign = new StyleEnum<UnityEngine.TextAnchor>(UnityEngine.TextAnchor.UpperCenter);
             v.Add(l);
             return v;
         }

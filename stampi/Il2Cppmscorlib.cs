@@ -1,7 +1,8 @@
 [assembly: System.Reflection.AssemblyVersion("4.0.0.0")]
 namespace Il2CppSystem
 {
-    public class Object : Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase { public Object(System.IntPtr p) : base(p) { } }
+    public class Object : Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase { public Object(System.IntPtr p) : base(p) { } public static implicit operator Object(string s) { throw null; } }
+    public class ValueType : Object { public ValueType(System.IntPtr p) : base(p) { } }
     public class Action : Object
     {
         public Action(System.IntPtr p) : base(p) { }
@@ -18,6 +19,11 @@ namespace Il2CppSystem
 }
 namespace Il2CppSystem.Collections.Generic
 {
+    public class Dictionary<K, V> : Il2CppSystem.Object
+    {
+        public Dictionary(System.IntPtr p) : base(p) { }
+        public void Add(K k, V v) { }
+    }
     public class List<T> : Il2CppSystem.Object
     {
         public List(System.IntPtr p) : base(p) { }

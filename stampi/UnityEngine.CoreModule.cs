@@ -5,6 +5,7 @@ namespace UnityEngine
         public Object(System.IntPtr p) : base(p) { }
         public string name { get { throw null; } }
         public HideFlags hideFlags { set { } }
+        public static void Destroy(Object o) { }
         public static bool operator ==(Object a, Object b) { throw null; }
         public static bool operator !=(Object a, Object b) { throw null; }
         public override bool Equals(object o) { throw null; }
@@ -17,9 +18,19 @@ namespace UnityEngine
         public int width { get { throw null; } }
         public int height { get { throw null; } }
     }
-    public class RenderTexture : Texture { public RenderTexture(int w, int h, int d) : base(System.IntPtr.Zero) { } }
+    public class RenderTexture : Texture
+    {
+        public RenderTexture(int w, int h, int d) : base(System.IntPtr.Zero) { }
+        public static RenderTexture active { get { throw null; } set { } }
+        public void Release() { }
+    }
     public class Graphics { public static void Blit(Texture a, RenderTexture b) { throw null; } }
-    public class Texture2D : Texture { public Texture2D(int w, int h) : base(System.IntPtr.Zero) { } }
+    public class Texture2D : Texture
+    {
+        public Texture2D(int w, int h) : base(System.IntPtr.Zero) { }
+        public void ReadPixels(Rect r, int x, int y) { }
+        public Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte> GetRawTextureData() { throw null; }
+    }
     public class Component : Object { public Component(System.IntPtr p) : base(p) { } }
     public class Behaviour : Component { public Behaviour(System.IntPtr p) : base(p) { } }
     public class MonoBehaviour : Behaviour { public MonoBehaviour(System.IntPtr p) : base(p) { } }
